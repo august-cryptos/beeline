@@ -715,7 +715,12 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 // our contacts) - a ready text with their number; the bot answers it from the real order of that number.
 function waPrefillUrl(kind, phone){
  const ph = '8' + String(phone||'').replace(/D/g,'').slice(-10);
- const text = kind==='fail'
+ // Owner request (2026-11-22): Geo Master attempts used up (WS_CLOSED) - the button says so; the bot answers
+ // «connects after 00:00, next time don't spend the attempts»
+ const attemptsGone = kind==='fail' && ctx && ctx.lastOrder && ctx.lastOrder.failureCode==='WS_CLOSED';
+ const text = attemptsGone
+  ? (lang==='ru' ? 'Привет! Вышла ошибка, потому что я потратил две попытки в Geo Master — ' + ph : 'Сәлем! Қате шықты, себебі Geo Master-де екі мүмкіндікті кеткіздім — ' + ph)
+  : kind==='fail'
   ? (lang==='ru' ? 'Привет! Произошла ошибка подключения — ' + ph : 'Сәлем! Қосу кезінде қате шықты — ' + ph)
   : (lang==='ru' ? 'Привет! Сделал заказ ✅ ' + ph : 'Сәлем! Тапсырыс жасадым ✅ ' + ph);
  return 'https://wa.me/' + BOT_WHATSAPP + '?text=' + encodeURIComponent(text);
