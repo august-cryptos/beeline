@@ -405,6 +405,7 @@ const STR = {
   slogan:'ПО ВЫГОДНЫМ ЦЕНАМ', only_beeline:'ТОЛЬКО ДЛЯ НОМЕРОВ BEELINE', back:'Назад', progress_package:'Пакет', progress_number:'Номер', progress_payment:'Оплата', progress_ready:'Готово',
   choose_title:'Выберите интернет-пакет', choose_desc:'Дополнительный интернет на 30 дней без изменения основного тарифа.', lite:'Лёгкий пакет', std:'Больше интернета', per_month:'на 30 дней', best:'Выгоднее',
   benefits_title:'✨ Преимущества', b1:'Интернет действует 30 дней', b2:'Работает даже при неоплаченном тарифе', b3:'Ваш основной тариф не изменяется', b4:'Подключение занимает всего несколько минут',
+  nb_warn:'⚠️ Похоже, это номер не Билайн. Мы подключаем интернет только на номера Билайн. Если оплатите на номер другого оператора — деньги не возвращаются.', nb_confirm:'Да, это номер Билайн', nb_need:'Отметьте, что это номер Билайн',
   phone_title:'Вы выбрали тариф', phone_label:'Введите номер Beeline', phone_hint:'Укажите номер телефона для подключения выбранного тарифа.', phone_secure:'Мы гарантируем безопасность ваших данных', validity:'Срок действия', days30:'30 дней', continue:'Продолжить',
   whatnext:'Что дальше?', step1:'Введите ваш номер Beeline', step2:'Нажмите «Продолжить»', step3:'Выберите способ оплаты', step4:'Тариф будет подключён после подтверждения',
   receipt_title:'Проверьте заказ', pkg:'Выбранный пакет', to_pay:'К оплате', method:'Способ оплаты', kaspi:'Выставить счёт в Kaspi', kaspi_invoice_hint:'По номеру телефона · счёт на 30 минут', halyk:'Оплатить через Единый QR', unified_qr_hint:'Halyk и другие банки с поддержкой QR', banks_more:'Другие банки', no_fee:'Без комиссии',
@@ -441,6 +442,7 @@ const STR = {
   slogan:'ТИІМДІ БАҒАЛАРМЕН', only_beeline:'ТЕК BEELINE НӨМІРЛЕРІНЕ', back:'Артқа', progress_package:'Пакет', progress_number:'Нөмір', progress_payment:'Төлем', progress_ready:'Дайын',
   choose_title:'Интернет-пакетті таңдаңыз', choose_desc:'Негізгі тарифті өзгертпей, 30 күнге қосымша интернет алыңыз.', lite:'Жеңіл пакет', std:'Көбірек интернет', per_month:'30 күнге', best:'Тиімдірек',
   benefits_title:'✨ Артықшылықтар', b1:'Интернет 30 күн жарамды', b2:'Тариф төленбесе де жұмыс істейді', b3:'Негізгі тарифіңіз өзгермейді', b4:'Қосылу бірнеше минутты алады',
+  nb_warn:'⚠️ Бұл нөмір Билайн емес сияқты. Біз интернетті тек Билайн нөмірлеріне қосамыз. Басқа оператордың нөміріне төлесеңіз — ақша қайтарылмайды.', nb_confirm:'Иә, бұл Билайн нөмірі', nb_need:'Бұл Билайн нөмірі екенін белгілеңіз',
   phone_title:'Сіз тарифті таңдадыңыз', phone_label:'Beeline нөмірін енгізіңіз', phone_hint:'Таңдалған тарифті қосу үшін телефон нөмірін көрсетіңіз.', phone_secure:'Деректеріңіздің қауіпсіздігіне кепілдік береміз', validity:'Жарамдылық мерзімі', days30:'30 күн', continue:'Жалғастыру',
   whatnext:'Әрі қарай не істеу керек?', step1:'Beeline нөміріңізді енгізіңіз', step2:'«Жалғастыру» түймесін басыңыз', step3:'Төлем тәсілін таңдаңыз', step4:'Растаудан кейін тариф қосылады',
   receipt_title:'Тапсырысты тексеріңіз', pkg:'Таңдалған пакет', to_pay:'Төлеуге', method:'Төлем тәсілі', kaspi:'Kaspi-де шот жіберу', kaspi_invoice_hint:'Телефон нөмірі бойынша · шот 30 минутқа', halyk:'Бірыңғай QR арқылы төлеу', unified_qr_hint:'Halyk және QR қолдайтын басқа банктер', banks_more:'Басқа банктер', no_fee:'Комиссиясыз',
@@ -495,6 +497,8 @@ let kaspiPaymentDraft = null;
 let engagedThisSession = false;
 
 const BOT_WHATSAPP = '77775949300';
+// Kazakhstan prefixes of other operators (Kcell/Activ 701 702 775 778, Tele2/Altel 700 707 708 747)
+const NON_BEELINE_PREFIX = ['700','701','702','707','708','747','775','778'];
 // Owner request (2026-10-17): Telegram is the main chat now - the seller account answers via our bot.
 const TG_SELLER = 'Geomaster_kz', TG_BOT = 'GeoMaster1_bot';
 function t(k){return (STR[lang]&&STR[lang][k]) || STR.ru[k] || k;}
@@ -1074,7 +1078,19 @@ function renderPhone(el){
  document.getElementById('phoneContinue').addEventListener('click', async ()=>{
   const digits = input.value.replace(/\D/g,'');
   if(digits.length<10){ input.style.borderColor='var(--danger)'; return; }
-  document.getElementById('phoneNotice').innerHTML = '';
+  // Owner request (2026-12-10, 87007276538 paid for an Altel number): a non-Beeline prefix needs a tick first, unless
+  // this number already got a package connected (then it is Beeline for sure - ported numbers keep their old prefix)
+  const notice = document.getElementById('phoneNotice');
+  if(NON_BEELINE_PREFIX.includes(digits.slice(0,3)) && !document.getElementById('nbConfirm')?.checked){
+   let ok=false; try{ ok=(await api('/check-phone',{phone:'7'+digits})).beelineConfirmed; }catch(e){}
+   if(!ok){
+    if(!document.getElementById('nbConfirm')){
+     notice.innerHTML = `<div class="notice error" style="margin:12px 0 0">${esc(t('nb_warn'))}<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:800;cursor:pointer"><input type="checkbox" id="nbConfirm" style="width:22px;height:22px;flex:0 0 auto"> ${esc(t('nb_confirm'))}</label></div>`;
+    }else{ notice.querySelector('.notice').style.outline='2px solid var(--danger)'; }
+    return;
+   }
+  }
+  if(!document.getElementById('nbConfirm')) notice.innerHTML = '';
   const btn = document.getElementById('phoneContinue'); btn.disabled = true;
   const originalLabel = btn.textContent; btn.textContent = t('otp_checking');
   try{ ctx = await api('/phone', {phone: '7'+digits}); if(ctx.orderId) rememberWatchedOrder(ctx.orderId); render(); }
