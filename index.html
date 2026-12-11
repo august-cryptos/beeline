@@ -496,7 +496,9 @@ let kaspiPaymentDraft = null;
 // to order again) - the backend alone can't tell these apart, clientState is ACTIVE either way.
 let engagedThisSession = false;
 
-const BOT_WHATSAPP = '77775949300';
+// Owner request (2026-12-11): the buttons open the young WhatsApp number this customer writes to; 9300 / never wrote -> 3839 or 1176 (the server picks, see ctx.waNumber)
+const BOT_WHATSAPP_DEFAULT = '77779913839';
+function botWhatsapp(){ return (typeof ctx!=='undefined' && ctx && /^7\d{10}$/.test(String(ctx.waNumber||''))) ? ctx.waNumber : BOT_WHATSAPP_DEFAULT; }
 // Kazakhstan prefixes of other operators (Kcell/Activ 701 702 775 778, Tele2/Altel 700 707 708 747)
 const NON_BEELINE_PREFIX = ['700','701','702','707','708','747','775','778'];
 // Owner request (2026-10-17): Telegram is the main chat now - the seller account answers via our bot.
@@ -633,7 +635,7 @@ async function initSession(){
  try{
   const r1 = new URLSearchParams(location.search).get('ref');
   // Owner request (2026-10-26): a friend's referral link opens our WhatsApp again, the code already typed in
-  if(r1 && /^ref_[0-9a-f]{10}$/i.test(r1) && !(tg && tg.initData)){ const text = (lang==='ru' ? 'Привет! Хочу подключить интернет Билайн 🙂 Код друга: ' : 'Сәлем! Билайнға интернет қосқым келеді 🙂 Досымның коды: ') + r1; location.replace('https://wa.me/' + BOT_WHATSAPP + '?text=' + encodeURIComponent(text)); return; }
+  if(r1 && /^ref_[0-9a-f]{10}$/i.test(r1) && !(tg && tg.initData)){ const text = (lang==='ru' ? 'Привет! Хочу подключить интернет Билайн 🙂 Код друга: ' : 'Сәлем! Билайнға интернет қосқым келеді 🙂 Досымның коды: ') + r1; location.replace('https://wa.me/' + botWhatsapp() + '?text=' + encodeURIComponent(text)); return; }
  }catch(_){}
  try{
   const linkRef = new URLSearchParams(location.search).get('ref');
@@ -727,7 +729,7 @@ function waPrefillUrl(kind, phone){
   : kind==='fail'
   ? (lang==='ru' ? 'Привет! Произошла ошибка подключения — ' + ph : 'Сәлем! Қосу кезінде қате шықты — ' + ph)
   : (lang==='ru' ? 'Привет! Сделал заказ ✅ ' + ph : 'Сәлем! Тапсырыс жасадым ✅ ' + ph);
- return 'https://wa.me/' + BOT_WHATSAPP + '?text=' + encodeURIComponent(text);
+ return 'https://wa.me/' + botWhatsapp() + '?text=' + encodeURIComponent(text);
 }
 function waPrefillBlock(kind, phone){
  const inTelegram = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData;
@@ -879,7 +881,7 @@ function showScreen(name, extra){ shownScreen = name;
   el.innerHTML = tplMessage(lang==='kk'?'Тапсырыс беру үшін бізге жазыңыз 👇':'Чтобы оформить, напишите нам 👇', lang==='kk' ? 'Telegram немесе WhatsApp-қа жазыңыз — бот бірден жауап беріп, жеке сілтемеңізді жібереді. 10 ГБ — 500 ₸, 20 ГБ — 1000 ₸, 30 күн.' : 'Напишите в Telegram или WhatsApp — бот сразу ответит и пришлёт вашу личную ссылку. 10 ГБ — 500 ₸, 20 ГБ — 1000 ₸, 30 дней.', '', '💬');
   let src='site';try{ const s=new URLSearchParams(location.search).get('src'); if(s && /^[a-z0-9]{1,24}$/i.test(s)) src=s.toLowerCase(); }catch(_){}
   const tgBtn=document.createElement('a'); tgBtn.className='btn btn-primary'; tgBtn.style.marginTop='14px'; tgBtn.href='https://t.me/'+TG_BOT+'?start='+src; tgBtn.textContent='✈️ Telegram';
-  const waBtn=document.createElement('a'); waBtn.className='btn btn-wa'; waBtn.style.marginTop='10px'; waBtn.href='https://wa.me/'+BOT_WHATSAPP+'?text='+encodeURIComponent(lang==='ru'?'Привет! Хочу ГБ на Билайн 🙂':'Сәлем! Билайнға ГБ керек 🙂'); waBtn.textContent='💬 WhatsApp';
+  const waBtn=document.createElement('a'); waBtn.className='btn btn-wa'; waBtn.style.marginTop='10px'; waBtn.href='https://wa.me/'+botWhatsapp()+'?text='+encodeURIComponent(lang==='ru'?'Привет! Хочу ГБ на Билайн 🙂':'Сәлем! Билайнға ГБ керек 🙂'); waBtn.textContent='💬 WhatsApp';
   el.appendChild(tgBtn); el.appendChild(waBtn);
  }
  else if(name==='staleTelegram'){
